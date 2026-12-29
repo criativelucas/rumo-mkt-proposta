@@ -1,5 +1,5 @@
 :root{--vermelho:#e31a14;--tinta:#111315;--papel:#f6f6f5;--cinza:#5f656b;--m:clamp(20px,4.4vw,80px)}
-*{box-sizing:border-box;margin:0}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
 html{background:var(--tinta);-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{font:400 clamp(18px,1.35vw,22px)/1.45 "Funnel Sans",system-ui,sans-serif;color:var(--tinta);overflow-x:clip}
 h1,h2{font-family:"Funnel Display","Funnel Sans",sans-serif;font-weight:800;letter-spacing:-.045em;line-height:.92;text-wrap:balance}
@@ -29,9 +29,15 @@ section::before{content:"";position:absolute;inset:0;z-index:-2;background:var(-
 /* passos do método: o texto da vez entra em foco, o anterior passa pela câmera */
 .passos{display:grid}.passos .fala{grid-area:1/1;align-self:center;transition:opacity .45s,filter .5s,transform .7s cubic-bezier(.16,.8,.3,1)}.passos .fala:not(.on){opacity:0;filter:blur(14px);transform:scale(.88);pointer-events:none}.passos .fala.foi{transform:scale(1.2)}.meta{transition:opacity .3s}#metodo:not([data-forma=alvo]) .meta{opacity:0}
 
-/* passagem: a cena nova sobe puxada por uma seta (--b, altura; --l, largura), a antiga recua (--s) e o título novo acha o foco (--e) */
-.bico::after{content:"";position:absolute;inset:auto 0 calc(100% - 1px);height:calc(var(--b,0)*1px);background:var(--f);z-index:2;pointer-events:none;--m2:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 200'%3E%3Cpath d='M50 200V11M14 47L50 11L86 47' fill='none' stroke='%23000' stroke-width='15' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");-webkit-mask:var(--m2) var(--x,78%) 0/calc(var(--l,0)*1px) auto no-repeat;mask:var(--m2) var(--x,78%) 0/calc(var(--l,0)*1px) auto no-repeat}#painel,#clientes,#conteudo{--x:20%}#equipe{--x:50%}
-.sai>:not(.fundo){opacity:calc(1 - var(--s)*.85);transform:scale(calc(1 - var(--s)*.09));transform-origin:50% calc(100% - 50vh)}.sai>.presa:has(.janela){transform:none}.sai .janela img{transform:translateY(calc(var(--s)*9%))}
+/* passagem: uma seta na cor da cena nova nasce na borda, sobe e sai pelo topo, sem voltar (--y), a antiga recua (--s) e o título novo acha o foco (--e) */
+.bico{view-timeline:--cena block}
+.puxa{position:absolute;inset:auto 0 calc(100% - 1px);height:120svh;overflow:clip;z-index:2;pointer-events:none}
+.puxa i{--l:min(62svh,62vw);position:absolute;top:100%;left:calc((100% - var(--l))*var(--x,.78));width:var(--l);aspect-ratio:100/104;background:var(--f);transform:translateY(calc(var(--y,0)*-1svh));--d:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 104' fill='none' stroke='%23000' stroke-width='15'%3E%3Cpath d='M50 104V11'/%3E%3Cpath d='M14 47L50 11L86 47' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");-webkit-mask:var(--d) 0 0/100% 100%;mask:var(--d) 0 0/100% 100%}
+#painel,#clientes,#conteudo{--x:.2}#equipe{--x:.5}
+/* onde dá, quem move é a própria rolagem do navegador: sem atraso e sem tremer */
+@supports (animation-timeline:view()){.puxa i{animation:sobe linear both;animation-timeline:--cena;animation-range:entry 0% entry 100%}}
+@keyframes sobe{0%{transform:translateY(0)}20%{transform:translateY(-24svh)}40%{transform:translateY(-58svh)}60%{transform:translateY(-100svh)}80%{transform:translateY(-150svh)}to{transform:translateY(-210svh)}}
+.sai>:not(.fundo,.puxa){opacity:calc(1 - var(--s)*.85);transform:scale(calc(1 - var(--s)*.09));transform-origin:50% calc(100% - 50vh)}.sai>.presa:has(.janela){transform:none}.sai .janela img{transform:translateY(calc(var(--s)*9%))}
 .foca h2{filter:blur(calc((1 - var(--e))*16px));opacity:calc(.1 + var(--e)*.9);transform:scale(calc(1.22 - var(--e)*.22));transform-origin:0 60%}
 .foca .fundo img{transform:scale(calc(1.3 - var(--e)*.3))}
 .foca .marcas li,.foca .artigos li{--k:clamp(0,var(--e)*2 - var(--i)*.055,1);opacity:var(--k);transform:translateY(calc((1 - var(--k))*90px)) scale(calc(.8 + var(--k)*.2))}
@@ -102,7 +108,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;heigh
 
 /* janela: a foto ou o vídeo aparece dentro da seta e, quando ela cobre a tela, vira a cena inteira */
 .janela{position:absolute;inset:0;overflow:hidden;background:var(--tinta);color:#fff;clip-path:inset(50%)}.janela img,.janela video{width:100%;height:100%;object-fit:cover}.janela img{object-position:50% 74%;scale:calc(1.25 - var(--p,1)*.25)}
-#emmd .janela{cursor:pointer}.janela::after{content:"";position:absolute;inset:0;background:linear-gradient(#11131526 20%,#111315a8 58%,#111315f2 92%,#111315);opacity:calc((var(--p,1) - .5)*6)}
+#emmd .janela{cursor:pointer}.filme{position:absolute;inset:0}.filme img{position:absolute;inset:0;scale:none!important;object-position:50%!important}.janela::after{content:"";position:absolute;inset:0;background:linear-gradient(#11131526 20%,#111315a8 58%,#111315f2 92%,#111315);opacity:calc((var(--p,1) - .5)*6)}
 #inicio .janela::after{background:linear-gradient(95deg,#111315d9,#111315a0 24%,#11131500 50%),linear-gradient(#11131500 80%,#111315)}#inicio .depois{inset:clamp(96px,15vh,180px) var(--m) auto}#inicio .frase{max-width:5.6em}
 #inicio .janela{opacity:calc((var(--u,1) - .14)*6)}
 .depois{position:absolute;z-index:1;inset:auto var(--m) clamp(32px,8vh,90px);opacity:calc((var(--p,1) - .6)*7);translate:0 calc((1 - min(1,(var(--p,1) - .5)*2.6))*60px)}.depois p:not(.frase,.acoes){margin-top:.7em;max-width:28em;font-size:clamp(20px,1.7vw,28px);line-height:1.3;text-wrap:balance}.depois .acoes{margin-top:24px}
@@ -130,6 +136,6 @@ footer{position:relative;background:var(--tinta);color:#c7cbce;display:flex;flex
   .painel{gap:0}.painel .fala{display:contents}.grafico{order:1;margin-top:26px}.controles{order:2;margin-top:14px}.painel .acoes{order:3;margin-top:18px}.placar{gap:8px 30px;margin-bottom:14px;font-size:16px}.placar b{font-size:32px}.pes{font-size:16px;padding-top:6px}.grafico .palco{min-height:0;flex:none;height:min(26svh,240px)}.controles label{margin-top:4px}.contato h2{font-size:clamp(50px,15vw,120px)}.artigos a{font-size:clamp(22px,6vw,40px)}
 }
 @media (max-width:480px){.grande{width:100%}.campos{grid-template-columns:1fr}.botao{padding-inline:22px}.menor{padding-inline:16px;font-size:16px}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}.passos{gap:44px}.passos .fala.fala{grid-area:auto;opacity:1;filter:none;transform:none}.corta{height:auto!important}.corta .presa{position:relative;height:auto}.janela{position:relative;height:100svh;clip-path:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.puxa{display:none}*{transition:none!important;animation:none!important}.passos{gap:44px}.passos .fala.fala{grid-area:auto;opacity:1;filter:none;transform:none}.corta{height:auto!important}.corta .presa{position:relative;height:auto}.janela{position:relative;height:100svh;clip-path:none}}
 /* sem WebGL: a página continua inteira, só sem o campo de setas */
-.sem-gl #setas{display:none}.sem-gl .corta{height:auto!important}.sem-gl .passos{gap:44px}.sem-gl .passos .fala.fala{grid-area:auto;opacity:1;filter:none;transform:none}.sem-gl .corta .presa{position:relative;height:auto}.sem-gl .janela{position:relative;height:100svh;clip-path:none}.sem-gl .palco:not(.numero){display:none}.sem-gl .numero{height:auto;font:800 24vw/1 "Funnel Display"}.sem-gl .numero::before{content:attr(data-texto)}
+.sem-gl #setas,.sem-gl .puxa{display:none}.sem-gl .corta{height:auto!important}.sem-gl .passos{gap:44px}.sem-gl .passos .fala.fala{grid-area:auto;opacity:1;filter:none;transform:none}.sem-gl .corta .presa{position:relative;height:auto}.sem-gl .janela{position:relative;height:100svh;clip-path:none}.sem-gl .palco:not(.numero){display:none}.sem-gl .numero{height:auto;font:800 24vw/1 "Funnel Display"}.sem-gl .numero::before{content:attr(data-texto)}

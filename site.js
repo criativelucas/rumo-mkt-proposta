@@ -1,4 +1,4 @@
-import { iniciarSetas, limitar, macio, mistura, rampa } from './setas.js';
+import { iniciarSetas, limitar, macio, mistura, rampa } from './setas.js?v=4';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)], raiz = document.documentElement;
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches, toque = matchMedia('(pointer: coarse)').matches;
 const reais = (v, c = 0) => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
@@ -46,24 +46,27 @@ const MARCAS = ['Sushi Ponta Negra', 'Tropical Multiloja', 'Mindu Burger', 'Fisk
 $('#marcas').append(...[12, 18, 5, 2, 8, 3, 16, 4, 7, 11, 14, 9, 1, 17, 10, 13, 15, 6].map(n => { const li = document.createElement('li'), im = new Image(); im.loading = 'lazy'; im.decoding = 'async'; im.alt = MARCAS[n - 1]; im.src = `https://rumomkt.com.br/wp-content/uploads/2022/06/clientes-${String(n).padStart(2, '0')}.jpg.webp`; im.onerror = () => { li.textContent = im.alt; }; li.append(im); return li; }));
 
 // ---- vídeo do EMMD 2026 (arquivo do site do evento): só carrega e toca perto da tela.
-// O navegador pode recusar o início automático (economia de bateria, ajuste do Safari, link aberto dentro de outro app): aí a capa fica, o botão diz "Tocar vídeo" e a próxima ação da pessoa tenta de novo
-const filme = $('#emmd video'), pausa = $('#pausa'); let parou = quieto || !!navigator.connection?.saveData, perto = false, pedindo = false;
-const rotulo = () => { pausa.textContent = filme.paused ? 'Tocar vídeo' : 'Pausar vídeo'; };
-const tocar = () => { if (!perto || parou) { if (!filme.paused) filme.pause(); } else if (filme.paused && !pedindo) { pedindo = true; filme.play().catch(() => {}).finally(() => { pedindo = false; rotulo(); }); } };
-const alterna = () => { parou = !filme.paused; perto = true; pedindo = false; tocar(); }; ['play', 'pause'].forEach(n => filme.addEventListener(n, rotulo)); rotulo();
-new IntersectionObserver(([e]) => { perto = e.isIntersecting; tocar(); }, { rootMargin: '120% 0px' }).observe(filme.closest('section'));
-['pointerup', 'touchend', 'keydown', 'scrollend'].forEach(n => addEventListener(n, e => { if (!e.target.closest?.('#emmd .janela')) tocar(); }, { passive: true })); document.addEventListener('visibilitychange', () => { if (!document.hidden) tocar(); });
+// Com o Mac ou o iPhone em pouca energia, o Safari recusa vídeo que começa sozinho, mas aceita o mesmo arquivo dentro de uma imagem.
+// No computador essa é a reserva; no celular (17 MB de uma vez) aparece o botão. Em qualquer caso, um clique troca pela versão normal
+const filme = $('#emmd video'), pausa = $('#pausa'), convite = $('#convite'); let parou = quieto || !!navigator.connection?.saveData, perto = false, pedindo = false, reserva = null;
+const rotulo = () => { pausa.textContent = filme.paused && !reserva ? 'Tocar vídeo' : 'Pausar vídeo'; convite.hidden = !filme.paused || !!reserva; };
+const recusou = e => { if (e.name !== 'NotAllowedError' || reserva || toque || parou) return; reserva = new Image(); reserva.alt = ''; reserva.onerror = () => { reserva?.remove(); reserva = null; rotulo(); }; reserva.src = filme.src.split('#')[0]; filme.after(reserva); };
+const tocar = gesto => { if (!perto || parou) { if (!filme.paused) filme.pause(); } else if (filme.paused && !pedindo && (gesto || !reserva)) { pedindo = true; filme.play().catch(recusou).finally(() => { pedindo = false; if (perto) rotulo(); }); } };
+const alterna = () => { parou = !!reserva || !filme.paused; perto = true; pedindo = false; if (parou) { reserva?.remove(); reserva = null; } tocar(true); rotulo(); }; filme.addEventListener('playing', () => { if (!filme.paused && filme.currentTime > 0) { reserva?.remove(); reserva = null; } rotulo(); }); filme.addEventListener('pause', () => { if (perto) rotulo(); }); convite.addEventListener('click', alterna);
+new IntersectionObserver(([e]) => { perto = e.isIntersecting; tocar(); if (perto && parou) rotulo(); }, { rootMargin: '120% 0px' }).observe(filme.closest('section'));
+['pointerup', 'touchend', 'keydown'].forEach(n => addEventListener(n, e => { if (!e.target.closest?.('#emmd .janela, #convite')) tocar(true); }, { passive: true })); addEventListener('scrollend', () => tocar()); document.addEventListener('visibilitychange', () => { if (!document.hidden) tocar(); });
 $('#emmd .janela').addEventListener('click', e => { if (!e.target.closest('a')) alterna(); });
 $$('.janela a, .janela button').forEach(a => a.addEventListener('focus', () => { const r = a.closest('section').getBoundingClientRect(), fim = r.height - innerHeight; if (-r.top < fim * .7) { const y = scrollY + r.top + fim * .9; requestAnimationFrame(() => scrollTo(0, y)); } })); // pelo teclado, a cena abre antes
 
 // ---- rolagem: textos que trocam, número da vez e cabeçalho
-const juntar = $('#juntar'), numeros = $('#numeros'), palcoN = $('.numero'), legendas = $$('.legendas li'), topo = $('#topo'), cenas = $$('[data-tema]:not(header)'), metodo = $('#metodo'), passos = $$('.passos .fala'), FASES = ['alvo', 'rota', 'fluxo']; let antes = scrollY, vez = -1;
+const juntar = $('#juntar'), numeros = $('#numeros'), palcoN = $('.numero'), legendas = $$('.legendas li'), topo = $('#topo'), cenas = $$('[data-tema]:not(header)'), metodo = $('#metodo'), passos = $$('.passos .fala'), FASES = ['alvo', 'rota', 'fluxo']; let antes = scrollY, vez = -1; const nativa = CSS.supports('animation-timeline: view()');
+$$('.bico').forEach(s => s.insertAdjacentHTML('beforeend', '<span class="puxa" aria-hidden="true"><i></i></span>'));
 function rolou() {
   const p = el => { const r = el.getBoundingClientRect(); return limitar(-r.top / (r.height - innerHeight)); };
   juntar.classList.toggle('junto', p(juntar) > .44); const n = Math.min(3, p(numeros) * 4 | 0); if (n !== vez) { vez = n; palcoN.dataset.texto = legendas[n].dataset.n; legendas.forEach((l, i) => l.classList.toggle('on', i === n)); }
   if (!quieto && !raiz.classList.contains('sem-gl')) {
     const q = p(metodo), f = q < .24 ? 0 : q < .5 ? 1 : 2; if (metodo.dataset.forma !== FASES[f]) { metodo.dataset.forma = FASES[f]; passos.forEach((x, i) => { x.classList.toggle('on', i === f); x.classList.toggle('foi', i < f); }); }
-    const H = innerHeight; for (const c of cenas) { const r = c.getBoundingClientRect(), perto = r.top < H * 1.4 && r.bottom > -H * .4, s = perto ? macio((H - r.bottom) / H) : 0, e = perto ? rampa(H - r.top, H * .1, H * .74) : 1; c.classList.toggle('sai', s > 0 && s < 1); c.classList.toggle('foca', e < 1 && c.classList.contains('bico')); if (perto) { c.style.setProperty('--s', s.toFixed(3)); c.style.setProperty('--e', e.toFixed(3)); const l = Math.min(H * .62, innerWidth * .62); c.style.setProperty('--l', l.toFixed(1)); c.style.setProperty('--b', (l * .82 * rampa(H - r.top, 0, H * .42) * rampa(r.top, H * .06, H * .5)).toFixed(1)); } }
+    const H = innerHeight; for (const c of cenas) { const r = c.getBoundingClientRect(), perto = r.top < H * 1.4 && r.bottom > -H * .4, s = perto ? macio((H - r.bottom) / H) : 0, e = perto ? rampa(H - r.top, H * .1, H * .74) : 1; c.classList.toggle('sai', s > 0 && s < 1); c.classList.toggle('foca', e < 1 && c.classList.contains('bico')); if (perto) { c.style.setProperty('--s', s.toFixed(3)); c.style.setProperty('--e', e.toFixed(3)); if (!nativa) { const x = limitar((H - r.top) / H); c.style.setProperty('--y', (100 * (x + 1.1 * x * x)).toFixed(1)); } } }
   }
   const y = scrollY; if (Math.abs(y - antes) > 6) { topo.classList.toggle('some', y > antes && y > innerHeight * .5); antes = y; } let tema = 'vermelho'; for (const c of cenas) if (c.getBoundingClientRect().top <= 44) tema = c.dataset.tema; topo.dataset.tema = tema; topo.classList.toggle('solido', cenas[0].getBoundingClientRect().bottom < innerHeight); // preso na abertura, nada passa por baixo dele
 }
