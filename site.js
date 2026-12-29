@@ -36,19 +36,24 @@ const DORES = {
 };
 let seg = 'loja';
 function dores(escolha = 0, contou) {
-  const [nome, L] = DORES[seg]; $('#dores').replaceChildren(...L.map(([d], i) => { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = d; b.setAttribute('aria-pressed', i === escolha); b.addEventListener('click', () => { escolher(i); }); li.append(b); return li; })); escolher(escolha, contou);
+  const [nome, L] = DORES[seg]; $('#dores').replaceChildren(...L.map(([d], i) => { const li = document.createElement('li'), b = document.createElement('button'), i2 = document.createElement('i'); i2.className = 'seta'; b.type = 'button'; b.textContent = d; b.setAttribute('aria-pressed', i === escolha); b.addEventListener('click', () => { escolher(i); }); li.append(i2, b); return li; })); escolher(escolha, contou);
 }
-const ponta = document.createElement('i'); ponta.dataset.seta = ''; ponta.dataset.ang = '0';
-function escolher(i, contou = true) { const [nome, L] = DORES[seg]; $$('#dores button').forEach((b, j) => b.setAttribute('aria-pressed', j === i)); $('#dores').children[i].prepend(ponta); $('#saida').textContent = L[i][1]; if (contou) { lead.dor = `Tenho ${nome} e o que me trava hoje é: "${L[i][0].toLowerCase()}".`; mensagem(); } }
+function escolher(i, contou = true) { const [nome, L] = DORES[seg]; $$('#dores button').forEach((b, j) => b.setAttribute('aria-pressed', j === i)); $('#saida').textContent = L[i][1]; if (contou) { lead.dor = `Tenho ${nome} e o que me trava hoje é: "${L[i][0].toLowerCase()}".`; mensagem(); } }
 $$('.abas button').forEach(b => b.addEventListener('click', () => { seg = b.dataset.seg; $$('.abas button').forEach(x => x.setAttribute('aria-pressed', x === b)); $$('#segmentos .fundo img').forEach(x => x.classList.toggle('on', x.dataset.de === seg)); dores(0); }));
 
 // ---- marcas atendidas (arquivos do site deles)
 const MARCAS = ['Sushi Ponta Negra', 'Tropical Multiloja', 'Mindu Burger', 'Fisk Macapá', 'Centro de Ensino Literatus', 'Targo Consultoria', 'Tortas e Tortas', 'Banzeiro', 'Dodô Veículos', 'Água Crim', 'Shop do Pé', 'Bemol', 'Vitello', 'La Bodeguita', 'Gelo Crim', 'Bemol Farma', 'Marcante Folheados', 'Grupo Rede Amazônica'];
 $('#marcas').append(...[12, 18, 5, 2, 8, 3, 16, 4, 7, 11, 14, 9, 1, 17, 10, 13, 15, 6].map(n => { const li = document.createElement('li'), im = new Image(); im.loading = 'lazy'; im.decoding = 'async'; im.alt = MARCAS[n - 1]; im.src = `https://rumomkt.com.br/wp-content/uploads/2022/06/clientes-${String(n).padStart(2, '0')}.jpg.webp`; im.onerror = () => { li.textContent = im.alt; }; li.append(im); return li; }));
 
-// ---- vídeo do EMMD 2026 (arquivo do site do evento): só carrega e toca perto da tela, e dá para pausar
-const filme = $('#emmd video'), pausa = $('#pausa'); let parou = quieto || !!navigator.connection?.saveData, perto = false; const tocar = () => { pausa.textContent = parou ? 'Tocar vídeo' : 'Pausar vídeo'; if (perto && !parou) filme.play().catch(() => {}); else filme.pause(); };
-if (!parou) filme.removeAttribute('poster'); new IntersectionObserver(([e]) => { perto = e.isIntersecting; tocar(); }, { rootMargin: '120% 0px' }).observe(filme.closest('section')); pausa.addEventListener('click', () => { parou = !parou; tocar(); });
+// ---- vídeo do EMMD 2026 (arquivo do site do evento): só carrega e toca perto da tela.
+// O navegador pode recusar o início automático (economia de bateria, ajuste do Safari, link aberto dentro de outro app): aí a capa fica, o botão diz "Tocar vídeo" e a próxima ação da pessoa tenta de novo
+const filme = $('#emmd video'), pausa = $('#pausa'); let parou = quieto || !!navigator.connection?.saveData, perto = false, pedindo = false;
+const rotulo = () => { pausa.textContent = filme.paused ? 'Tocar vídeo' : 'Pausar vídeo'; };
+const tocar = () => { if (!perto || parou) { if (!filme.paused) filme.pause(); } else if (filme.paused && !pedindo) { pedindo = true; filme.play().catch(() => {}).finally(() => { pedindo = false; rotulo(); }); } };
+const alterna = () => { parou = !filme.paused; perto = true; pedindo = false; tocar(); }; ['play', 'pause'].forEach(n => filme.addEventListener(n, rotulo)); rotulo();
+new IntersectionObserver(([e]) => { perto = e.isIntersecting; tocar(); }, { rootMargin: '120% 0px' }).observe(filme.closest('section'));
+['pointerup', 'touchend', 'keydown', 'scrollend'].forEach(n => addEventListener(n, e => { if (!e.target.closest?.('#emmd .janela')) tocar(); }, { passive: true })); document.addEventListener('visibilitychange', () => { if (!document.hidden) tocar(); });
+$('#emmd .janela').addEventListener('click', e => { if (!e.target.closest('a')) alterna(); });
 $$('.janela a, .janela button').forEach(a => a.addEventListener('focus', () => { const r = a.closest('section').getBoundingClientRect(), fim = r.height - innerHeight; if (-r.top < fim * .7) { const y = scrollY + r.top + fim * .9; requestAnimationFrame(() => scrollTo(0, y)); } })); // pelo teclado, a cena abre antes
 
 // ---- rolagem: textos que trocam, número da vez e cabeçalho

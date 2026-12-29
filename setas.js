@@ -32,8 +32,8 @@ export function iniciarSetas(canvas, { quieto, toque, abertura }) {
 
   const vet = () => new Float32Array(MAX), X = vet(), Y = vet(), S = vet(), A = vet(), C = vet(), HX = vet(), HY = vet(), R = vet(), R2 = vet(), TX = vet(), TY = vet(), TS = vet(), TA = vet(), TC = vet(), OX = vet(), OY = vet(), VX = vet(), VY = vet(), Z = vet();
   let semente = 7; const sorte = () => (semente = semente * 16807 % 2147483647) / 2147483647; for (let i = 0; i < MAX; i++) { R[i] = sorte(); R2[i] = sorte(); A[i] = R[i] * TAU; }
-  let W = 1, H = 1, N = 0, passo = 27, dpr = 1, t = 0, nasc = 0, ordem = [], secoes = [], atual = null, topoAntes = 0, ondas = [], painel = { investe: 0, volta: 0, extra: 0 };
-  let forca = 0; // quanto a mão se mexeu agora há pouco: parada, o número se recompõe
+  let W = 1, H = 1, N = 0, passo = 27, dpr = 1, t = 0, nasc = 0, ordem = [], secoes = [], atual = null, juntar = null, topoAntes = 0, ondas = [], painel = { investe: 0, volta: 0, extra: 0 };
+  let colado = false, forca = 0; // quanto a mão se mexeu agora há pouco: parada, o número se recompõe
   const mao = { x: 0, y: 0, viva: false, em: -9 }, guia = { x: 0, y: 0 };
   // a câmera: z vai de 0 (repouso) a quase 1 (colada na seta heroína), x e y são o ponto para onde ela anda
   const cam = { x: 0, y: 0, z: 0, fundo: 0, luzX: 0, luzY: 0, forte: .4 }, FRENTE = Array.from({ length: 9 }, (_, i) => [(i * .618 + .13) % 1, (i * .383 + .2) % 1, .6 + (i * .27 % 1) * .8, i * 2.4]);
@@ -44,7 +44,7 @@ export function iniciarSetas(canvas, { quieto, toque, abertura }) {
     const alvo = limitar(W * H / 700, 620, 1900), nx = Math.ceil(Math.sqrt(alvo * W / H)), ny = Math.ceil(alvo / nx), novo = Math.min(MAX, nx * ny); passo = Math.min(W / nx, H / ny);
     for (let i = 0; i < novo; i++) { HX[i] = (i % nx + .5) * W / nx; HY[i] = ((i / nx | 0) + .5) * H / ny; if (i >= N) { X[i] = HX[i]; Y[i] = HY[i]; S[i] = 0; } }
     N = novo; semente = 99; ordem = Array.from({ length: N }, (_, i) => i); for (let i = N - 1; i > 0; i--) { const j = sorte() * (i + 1) | 0; [ordem[i], ordem[j]] = [ordem[j], ordem[i]]; }
-    secoes = [...document.querySelectorAll('[data-forma]')].map(el => ({ el, get forma() { return el.dataset.forma; }, passos: !!el.querySelector('.passos'), tema: el.dataset.cor ??= el.dataset.tema, corte: el.dataset.corte, janela: el.querySelector('.janela'), bico: el.classList.contains('bico'), u: 0, p: -1, palco: el.querySelector('[data-palco]'), limpos: [...el.querySelectorAll('[data-limpo]')], setas: [...el.querySelectorAll('[data-seta]')], mira: el.querySelector('[data-mira]') })); letras.clear();
+    secoes = [...document.querySelectorAll('[data-forma]')].map(el => ({ el, get forma() { return el.dataset.forma; }, passos: !!el.querySelector('.passos'), tema: el.dataset.cor ??= el.dataset.tema, corte: el.dataset.corte, janela: el.querySelector('.janela'), bico: el.classList.contains('bico'), u: 0, p: -1, palco: el.querySelector('[data-palco]'), limpos: [...el.querySelectorAll('[data-limpo]')], mira: el.querySelector('[data-mira]') })); letras.clear(); juntar = secoes.find(q => q.el.id === 'juntar');
   }
   // manda as primeiras M setas da ordem sorteada para uma forma; as outras somem
   const usar = (M, f) => { M = Math.min(M, N); for (let k = 0; k < M; k++) f(k, ordem[k]); for (let k = M; k < N; k++) TS[ordem[k]] = 0; };
@@ -70,10 +70,6 @@ export function iniciarSetas(canvas, { quieto, toque, abertura }) {
         para(i, HX[i], HY[i], passo * .30 * k, a, c);
       }
     },
-    // setas grandes presas a elementos da página
-    setas(s) { usar(s.setas.length, (k, i) => { const r = s.setas[k].getBoundingClientRect(), g = s.setas[k].dataset; para(i, r.left + r.width / 2, r.top + r.height / 2, g.some === '1' ? 0 : r.width * .44, (g.ang ? +g.ang : -45) / 360 * TAU, 1); }); },
-    // cada ação do marketing apontando para um lado; depois, todas para o mesmo
-    juntar(s) { const p = progresso(s.el), J = [140, 205, 80, 170, 20, 250]; usar(s.setas.length, (k, i) => { const r = s.setas[k].getBoundingClientRect(), u = rampa(p, .30 + k * .035, .52 + k * .035), a = J[k % 6] / 360 * TAU + (1 - u) * Math.sin(t * 1.3 + k * 2) * .22, vai = rampa(p, .80 + k * .025, 1.06) ** 2 * Math.max(W, H) * 1.2; para(i, r.left + r.width / 2 + vai * .71, r.top + r.height / 2 - vai * .71, r.width * .44, a + volta(SOBE - a) * u, 2 - u); }); },
     // estratégico: anéis que apontam para a meta
     alvo(s) {
       const r = s.palco.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, raio = Math.min(r.width, r.height) / 2, g = Math.max(20, raio / 11), L = []; for (let j = 0; ; j++) { const q = g * 3 + j * g * 1.12; if (q > raio) break; const n = Math.round(TAU * q / g); for (let k = 0; k < n; k++) L.push([q, k / n * TAU, j]); }
@@ -107,7 +103,7 @@ export function iniciarSetas(canvas, { quieto, toque, abertura }) {
     // tudo aponta para o botão
     mira(s) { const r = s.mira.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; for (let i = 0; i < N; i++) { const dx = cx - HX[i], dy = cy - HY[i], d = Math.hypot(dx, dy), f = Math.max(0, 1 - Math.abs(((d / 620 + t * .32) % 1) - .5) * 5); para(i, HX[i], HY[i], passo * .28 * (1 + f * .3), Math.atan2(dy, dx), f * .9); } }
   };
-  const LIMPA = new Set(['campo', 'marcas', 'mira', 'rota', 'alvo', 'fluxo']), PRESA = new Set(['alvo', 'fluxo', 'numeros', 'pilhas', 'setas', 'juntar']);
+  const LIMPA = new Set(['campo', 'marcas', 'mira', 'rota', 'alvo', 'fluxo']), PRESA = new Set(['alvo', 'fluxo', 'numeros', 'pilhas']);
   const progresso = el => { const r = el.getBoundingClientRect(); return limitar(-r.top / Math.max(1, r.height - H)); };
 
   // a seta heroína: parada, é a única que sabe para onde vai; com u subindo, a câmera entra nela até a tela inteira ser a cor da próxima cena
@@ -124,7 +120,7 @@ export function iniciarSetas(canvas, { quieto, toque, abertura }) {
   let n = 0; const cor = [0, 0, 0], por = (x, y, tam, a, c, alfa, foco) => { const j = n++ * P; dados[j] = x; dados[j + 1] = y; dados[j + 2] = tam; dados[j + 3] = a; dados[j + 4] = c[0]; dados[j + 5] = c[1]; dados[j + 6] = c[2]; dados[j + 7] = alfa; dados[j + 8] = foco; };
   function quadro(dt) {
     t += quieto ? 0 : dt; nasc += dt; forca *= Math.exp(-dt * 3.2); const meio = H * .5; let s = secoes[0]; for (const q of secoes) { q.r = q.el.getBoundingClientRect(); if (q.r.top <= meio) s = q; }
-    if (!s) return; const ancora = (s.setas[0] && !s.palco ? s.setas[0] : s.palco || s.el).getBoundingClientRect().top, mudou = s !== atual, desce = mudou || !PRESA.has(s.forma) ? 0 : ancora - topoAntes; topoAntes = ancora; atual = s;
+    if (!s) return; const ancora = (s.palco || s.el).getBoundingClientRect().top, mudou = s !== atual, desce = mudou || !PRESA.has(s.forma) ? 0 : ancora - topoAntes; topoAntes = ancora; atual = s;
     const sozinha = !mao.viva || t - mao.em > 2.6 && toque, gx = sozinha ? W * (.62 + .30 * Math.sin(t * .47)) : mao.x, gy = sozinha ? H * (.42 + .30 * Math.sin(t * .71 + 1)) : mao.y, kg = quieto ? 1 : 1 - Math.exp(-dt * (sozinha ? 2.5 : 14)); guia.x += (gx - guia.x) * kg; guia.y += (gy - guia.y) * kg; ondas = ondas.filter(o => t - o.t < 2.2);
     if (abre) { relogio += dt * (scrollY > 8 ? 4 : 1); abre = 1 - rampa(relogio, .2, 2.2); }
     for (const q of secoes) if (q.corte && !quieto && q.r.top < H * 1.6 && q.r.bottom > -H * .5) {
@@ -139,6 +135,10 @@ export function iniciarSetas(canvas, { quieto, toque, abertura }) {
     if (LIMPA.has(s.forma)) for (let i = 0; i < N; i++) if (TY[i] < s.r.top + 8 || TY[i] > s.r.bottom - 8) TS[i] = 0; // nunca invade o texto da seção vizinha
     if (LIMPA.has(s.forma)) { const L = []; for (const q of secoes) if (q.r.top < H && q.r.bottom > 0) for (const e of q.limpos) { if (e.className === 'meta' && q.forma !== 'alvo') continue; const b = e.getBoundingClientRect(); if (b.bottom > 0 && b.top < H) L.push([b.left - 16, b.top - 12, b.right + 16, b.bottom + 12]); } for (const e of cabeca) { const b = e.getBoundingClientRect(); if (b.bottom > 0) L.push([b.left - 14, b.top - 10, b.right + 14, b.bottom + 10]); } for (let i = 0; i < N; i++) if (TS[i] > 0) for (const b of L) if (TX[i] > b[0] && TX[i] < b[2] && TY[i] > b[1] && TY[i] < b[3]) { TS[i] = 0; break; } }
     const faixas = secoes.filter(q => q.r.top < H + 40 && q.r.bottom > -40); n = 0;
+    // cada ação do marketing aponta para um lado; depois todas se alinham e disparam. São elementos da página, não do canvas: assim andam coladas no texto
+    if (juntar.r.top < H && juntar.r.bottom > 0) { const p = progresso(juntar.el), J = [140, 205, 80, 170, 20]; acoes.forEach((e, k) => { const u = rampa(p, .30 + k * .035, .52 + k * .035), a = J[k] / 360 * TAU + (1 - u) * Math.sin(t * 1.3 + k * 2) * .22, vai = quieto ? 0 : rampa(p, .80 + k * .025, 1.06) ** 2 * Math.max(W, H) * .85; e.style.transform = `translate(${vai.toFixed(1)}px,${(-vai).toFixed(1)}px) rotate(${(a + volta(SOBE - a) * u).toFixed(4)}rad)`; e.style.backgroundColor = `rgb(${[237, 33, 26].map(c => Math.round(mistura(255, c, u)))})`; }); }
+    // ao rolar, a página anda um quadro antes do canvas. Onde as setas se apoiam numa linha da página, o canvas rola junto com ela
+    const cola = s.forma === 'pilhas'; if (cola || colado) { canvas.style.position = cola ? 'absolute' : ''; canvas.style.inset = cola ? `${scrollY}px 0 auto` : ''; colado = cola; }
     for (let i = 0; i < N; i++) {
       const v = quieto ? 1e3 : s.forma === 'numeros' ? 3.4 + R2[i] * 3.6 : 5 + R2[i] * 4.5, k = 1 - Math.exp(-dt * v), ka = quieto ? 1 : 1 - Math.exp(-dt * 9), entra = quieto ? 1 : rampa(nasc, .15 + R[i] * .55, .6 + R[i] * .55); Y[i] += desce;
       if (S[i] < .4 && TS[i] > 0 && s.forma !== 'numeros') { X[i] = mistura(X[i], TX[i], .5); Y[i] = mistura(Y[i], TY[i], .5); }
@@ -153,13 +153,13 @@ export function iniciarSetas(canvas, { quieto, toque, abertura }) {
     }
     for (const { h, u, corte, r } of faixas) if (h && u < .9 && r.bottom > 0) por(h.x - Math.cos(h.a) * h.s * .66 * h.u, h.y - Math.sin(h.a) * h.s * .66 * h.u, h.s, h.a, FUNDOS[corte], h.some, 0);
     // poucas setas enormes e desfocadas, entre a câmera e a cena
-    if (!quieto && cam.fundo > .02) for (const [fx, fy, g, a] of FRENTE) { const y = (fy * 1.3 - .15 + Math.sin(t * .11 + a) * .05) * H + (H / 2 - guia.y) * .16, x = (fx * 1.2 - .1 + Math.sin(t * .09 + a * 2) * .04) * W + (W / 2 - guia.x) * .16, tam = Math.min(W, H) * .11 * g, some = limitar(1 - s.u * 5) * cam.fundo * .5; if (some > 0 && y > s.r.top + tam && y < s.r.bottom - tam) por(x, y, tam, a + Math.sin(t * .2 + a) * .5, CORES.vermelho[0], some, .27); }
+    if (!quieto && cam.fundo > .02) for (const [fx, fy, g, a] of FRENTE) { const y = (fy * 1.3 - .15 + Math.sin(t * .11 + a) * .05) * H + (H / 2 - guia.y) * .16, x = (fx * 1.2 - .1 + Math.sin(t * .09 + a * 2) * .04) * W + (W / 2 - guia.x) * .16, tam = Math.min(W, H) * .11 * g, em = faixas.find(q => y > q.r.top && y < q.r.bottom), some = em?.tema === 'vermelho' && em.forma !== 'numeros' ? limitar(1 - em.u * 5) * cam.fundo * .5 * limitar(Math.min(y - em.r.top, em.r.bottom - y) / tam - 1) : 0; if (some > 0) por(x, y, tam, a + Math.sin(t * .2 + a) * .5, CORES.vermelho[0], some, .27); }
     // a cada troca de cena, um bando sobe mais depressa que a página, rente à câmera
     if (!quieto) for (const q of faixas) if (q.bico && q.r.top > -H * .25 && q.r.top < H) { const b = 1 - q.r.top / H; for (const [fx, fy, g, a] of FRENTE) { const veloz = 1.1 + g * .9, y = H * (1.12 + fy * .75) - b * H * veloz * 1.25, x = (fx * 1.1 - .05) * W, tam = Math.min(W, H) * .085 * g, em = faixas.findLast(z => y >= z.r.top) ?? faixas[0]; por(x, y, tam, -Math.PI / 2 + Math.sin(a) * .25, CORES[em.tema][0], .9, limitar((g - .7) * .5, 0, .27)); } }
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(prog); gl.bufferSubData(gl.ARRAY_BUFFER, 0, dados.subarray(0, n * P)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     gl.useProgram(luz); gl.uniform2f(uCentro, cam.luzX * dpr, (H - cam.luzY) * dpr); gl.uniform2f(uRaio, Math.max(W * .62, H * .5) * dpr, H * .72 * dpr); gl.enable(gl.SCISSOR_TEST);
-    for (const q of faixas) { const forte = cam.forte * (q.tema === 'papel' ? rampa(q.u, .9, 1) : q.bico ? 1 - rampa(q.r.top, 0, H * .3) : 1); if (!forte) continue; const y1 = Math.round((H - Math.min(H, q.r.bottom)) * dpr), y2 = Math.round((H - Math.max(0, q.r.top)) * dpr); if (y2 <= y1) continue; gl.scissor(0, y1, canvas.width, y2 - y1); gl.uniform1f(uForte, forte); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1); } gl.disable(gl.SCISSOR_TEST);
+    for (const q of faixas) { const forte = cam.forte * (q.tema !== 'vermelho' ? 0 : q.corte === 'vermelho' ? rampa(q.u, .9, 1) : q.bico ? 1 - rampa(q.r.top, 0, H * .12) : q.el.id === 'numeros' ? rampa(q.r.bottom, H * 1.02, H * 1.35) : 1); if (!forte) continue; const y1 = Math.round((H - Math.min(H, q.r.bottom)) * dpr), y2 = Math.round((H - Math.max(0, q.r.top)) * dpr); if (y2 <= y1) continue; gl.scissor(0, y1, canvas.width, y2 - y1); gl.uniform1f(uForte, forte); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1); } gl.disable(gl.SCISSOR_TEST);
   }
-  const cabeca = [...document.querySelectorAll('header [data-limpo]')]; guia.x = innerWidth * .7; guia.y = innerHeight * .4; medir();
+  const cabeca = [...document.querySelectorAll('header [data-limpo]')], acoes = [...document.querySelectorAll('#juntar .seta')]; guia.x = innerWidth * .7; guia.y = innerHeight * .4; medir();
   return { quadro, medir, mao(x, y) { forca = Math.min(1, forca + Math.hypot(x - mao.x, y - mao.y) / 90); mao.x = x; mao.y = y; mao.viva = true; mao.em = t; }, soltar() { mao.viva = false; }, onda(x, y) { ondas.push({ x, y, t }); }, set painel(v) { painel = v; }, get forma() { return atual?.forma; }, get n() { return N; } };
 }
