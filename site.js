@@ -1,4 +1,4 @@
-import { iniciarSetas, limitar, mistura } from './setas.js';
+import { iniciarSetas, limitar, macio, mistura, rampa } from './setas.js';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)], raiz = document.documentElement;
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches, toque = matchMedia('(pointer: coarse)').matches;
 const reais = (v, c = 0) => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
@@ -40,27 +40,37 @@ function dores(escolha = 0, contou) {
 }
 const ponta = document.createElement('i'); ponta.dataset.seta = ''; ponta.dataset.ang = '0';
 function escolher(i, contou = true) { const [nome, L] = DORES[seg]; $$('#dores button').forEach((b, j) => b.setAttribute('aria-pressed', j === i)); $('#dores').children[i].prepend(ponta); $('#saida').textContent = L[i][1]; if (contou) { lead.dor = `Tenho ${nome} e o que me trava hoje é: "${L[i][0].toLowerCase()}".`; mensagem(); } }
-$$('.abas button').forEach(b => b.addEventListener('click', () => { seg = b.dataset.seg; $$('.abas button').forEach(x => x.setAttribute('aria-pressed', x === b)); dores(0); }));
+$$('.abas button').forEach(b => b.addEventListener('click', () => { seg = b.dataset.seg; $$('.abas button').forEach(x => x.setAttribute('aria-pressed', x === b)); $$('#segmentos .fundo img').forEach(x => x.classList.toggle('on', x.dataset.de === seg)); dores(0); }));
 
 // ---- marcas atendidas (arquivos do site deles)
 const MARCAS = ['Sushi Ponta Negra', 'Tropical Multiloja', 'Mindu Burger', 'Fisk Macapá', 'Centro de Ensino Literatus', 'Targo Consultoria', 'Tortas e Tortas', 'Banzeiro', 'Dodô Veículos', 'Água Crim', 'Shop do Pé', 'Bemol', 'Vitello', 'La Bodeguita', 'Gelo Crim', 'Bemol Farma', 'Marcante Folheados', 'Grupo Rede Amazônica'];
-$('#marcas').append(...[12, 18, 5, 2, 8, 3, 16, 4, 7, 11, 14, 9, 1, 17, 10, 13, 15, 6].map(n => { const li = document.createElement('li'), im = new Image(); im.loading = 'lazy'; im.alt = MARCAS[n - 1]; im.src = `https://rumomkt.com.br/wp-content/uploads/2022/06/clientes-${String(n).padStart(2, '0')}.jpg.webp`; im.onerror = () => { li.textContent = im.alt; }; li.append(im); return li; }));
+$('#marcas').append(...[12, 18, 5, 2, 8, 3, 16, 4, 7, 11, 14, 9, 1, 17, 10, 13, 15, 6].map(n => { const li = document.createElement('li'), im = new Image(); im.loading = 'lazy'; im.decoding = 'async'; im.alt = MARCAS[n - 1]; im.src = `https://rumomkt.com.br/wp-content/uploads/2022/06/clientes-${String(n).padStart(2, '0')}.jpg.webp`; im.onerror = () => { li.textContent = im.alt; }; li.append(im); return li; }));
+
+// ---- vídeo do EMMD 2026 (arquivo do site do evento): só carrega e toca perto da tela, e dá para pausar
+const filme = $('#emmd video'), pausa = $('#pausa'); let parou = quieto || !!navigator.connection?.saveData, perto = false; const tocar = () => { pausa.textContent = parou ? 'Tocar vídeo' : 'Pausar vídeo'; if (perto && !parou) filme.play().catch(() => {}); else filme.pause(); };
+if (!parou) filme.removeAttribute('poster'); new IntersectionObserver(([e]) => { perto = e.isIntersecting; tocar(); }, { rootMargin: '120% 0px' }).observe(filme.closest('section')); pausa.addEventListener('click', () => { parou = !parou; tocar(); });
+$$('.janela a, .janela button').forEach(a => a.addEventListener('focus', () => { const r = a.closest('section').getBoundingClientRect(), fim = r.height - innerHeight; if (-r.top < fim * .7) { const y = scrollY + r.top + fim * .9; requestAnimationFrame(() => scrollTo(0, y)); } })); // pelo teclado, a cena abre antes
 
 // ---- rolagem: textos que trocam, número da vez e cabeçalho
-const juntar = $('#juntar'), numeros = $('#numeros'), palcoN = $('.numero'), legendas = $$('.legendas li'), topo = $('#topo'), cenas = $$('[data-tema]:not(header)'); let antes = scrollY, vez = -1;
+const juntar = $('#juntar'), numeros = $('#numeros'), palcoN = $('.numero'), legendas = $$('.legendas li'), topo = $('#topo'), cenas = $$('[data-tema]:not(header)'), metodo = $('#metodo'), passos = $$('.passos .fala'), FASES = ['alvo', 'rota', 'fluxo']; let antes = scrollY, vez = -1;
 function rolou() {
   const p = el => { const r = el.getBoundingClientRect(); return limitar(-r.top / (r.height - innerHeight)); };
   juntar.classList.toggle('junto', p(juntar) > .44); const n = Math.min(3, p(numeros) * 4 | 0); if (n !== vez) { vez = n; palcoN.dataset.texto = legendas[n].dataset.n; legendas.forEach((l, i) => l.classList.toggle('on', i === n)); }
-  const y = scrollY; if (Math.abs(y - antes) > 6) { topo.classList.toggle('some', y > antes && y > innerHeight * .5); antes = y; } let tema = 'vermelho'; for (const c of cenas) if (c.getBoundingClientRect().top <= 44) tema = c.dataset.tema; topo.dataset.tema = tema; topo.classList.toggle('solido', y > 40);
+  if (!quieto && !raiz.classList.contains('sem-gl')) {
+    const q = p(metodo), f = q < .24 ? 0 : q < .5 ? 1 : 2; if (metodo.dataset.forma !== FASES[f]) { metodo.dataset.forma = FASES[f]; passos.forEach((x, i) => { x.classList.toggle('on', i === f); x.classList.toggle('foi', i < f); }); }
+    const H = innerHeight; for (const c of cenas) { const r = c.getBoundingClientRect(), perto = r.top < H * 1.4 && r.bottom > -H * .4, s = perto ? macio((H - r.bottom) / H) : 0, e = perto ? rampa(H - r.top, H * .1, H * .74) : 1; c.classList.toggle('sai', s > 0 && s < 1); c.classList.toggle('foca', e < 1 && c.classList.contains('bico')); if (perto) { c.style.setProperty('--s', s.toFixed(3)); c.style.setProperty('--e', e.toFixed(3)); const l = Math.min(H * .62, innerWidth * .62); c.style.setProperty('--l', l.toFixed(1)); c.style.setProperty('--b', (l * .82 * rampa(H - r.top, 0, H * .42) * rampa(r.top, H * .06, H * .5)).toFixed(1)); } }
+  }
+  const y = scrollY; if (Math.abs(y - antes) > 6) { topo.classList.toggle('some', y > antes && y > innerHeight * .5); antes = y; } let tema = 'vermelho'; for (const c of cenas) if (c.getBoundingClientRect().top <= 44) tema = c.dataset.tema; topo.dataset.tema = tema; topo.classList.toggle('solido', cenas[0].getBoundingClientRect().bottom < innerHeight); // preso na abertura, nada passa por baixo dele
 }
 addEventListener('scroll', rolou, { passive: true });
 
+$$('.marcas li, .artigos li').forEach(li => li.style.setProperty('--i', [...li.parentNode.children].indexOf(li)));
 dores(0, false); conta(); mensagem(); rolou();
 try {
-  await document.fonts.load('800 100px "Funnel Display"').catch(() => {}); setas = iniciarSetas($('#setas'), { quieto, toque }); conta();
+  await Promise.race([document.fonts.load('800 100px "Funnel Display"').catch(() => {}), new Promise(r => setTimeout(r, 1500))]); setas = iniciarSetas($('#setas'), { quieto, toque, abertura: raiz.classList.contains('abrindo') && scrollY < 8 }); conta(); document.fonts.ready.then(() => setas.medir());
   addEventListener('pointermove', e => setas.mao(e.clientX, e.clientY), { passive: true }); addEventListener('touchmove', e => setas.mao(e.touches[0].clientX, e.touches[0].clientY), { passive: true }); raiz.addEventListener('pointerleave', () => setas.soltar());
   addEventListener('pointerdown', e => { setas.mao(e.clientX, e.clientY); if (!e.target.closest('a,button,input,label')) setas.onda(e.clientX, e.clientY); });
   let w = innerWidth, h = innerHeight; addEventListener('resize', () => { if (innerWidth !== w || Math.abs(innerHeight - h) > 120) { w = innerWidth; h = innerHeight; setas.medir(); conta(); } rolou(); });
-  let t0 = performance.now(); const ms = []; const laco = agora => { const dt = Math.min(.05, (agora - t0) / 1000); ms.push(agora - t0); if (ms.length > 240) ms.shift(); t0 = agora; setas.quadro(dt); requestAnimationFrame(laco); }; requestAnimationFrame(laco);
+  let t0 = performance.now(); const ms = []; const laco = agora => { const dt = Math.min(.05, (agora - t0) / 1000); ms.push(agora - t0); if (ms.length > 240) ms.shift(); t0 = agora; setas.quadro(dt); raiz.classList.remove('abrindo'); requestAnimationFrame(laco); }; requestAnimationFrame(laco);
   $('#setas').addEventListener('webglcontextlost', () => raiz.classList.add('sem-gl')); window.__rumo = { setas, ms };
-} catch (e) { console.warn('Página sem as setas animadas:', e.message); raiz.classList.add('sem-gl'); }
+} catch (e) { console.warn('Página sem as setas animadas:', e.message); raiz.classList.add('sem-gl'); raiz.classList.remove('abrindo'); }
